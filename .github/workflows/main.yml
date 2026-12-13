@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minecraft Quiz</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg:#2b2b2b;--panel:rgba(50,50,50,.93);--text:#f2f2f2;--green:#5da130;--gold:#ffd23f;--red:#c0392b}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Courier New",monospace;background:var(--bg);color:var(--text);min-height:100vh}
+header{background:#1e1e1e;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid var(--green);gap:10px;flex-wrap:wrap}
+header h1{margin:0;font-size:1.3rem}
+.stars{font-size:1.2rem;color:var(--gold);font-weight:bold}
+.me{display:flex;align-items:center;gap:8px}
+canvas{image-rendering:pixelated;border:3px solid #000;background:#888}
+main{max-width:680px;margin:20px auto;padding:0 14px}
+.panel{background:var(--panel);border:3px solid #000;padding:18px;margin-bottom:16px}
+button{font-family:inherit;font-size:1rem;color:var(--text);background:#6b6b6b;border:3px solid #000;padding:10px 14px;cursor:pointer;margin:4px 0}
+button:hover:not(:disabled){background:#838383}
+button:disabled{opacity:.5;cursor:default}
+.green{background:var(--green)}.green:hover:not(:disabled){background:#6fba3a}
+.purple{background:#6b2fa0}.purple:hover:not(:disabled){background:#8540c4}
+.dark{background:#2a2a2a}.dark:hover:not(:disabled){background:#444}
+.red{background:#8a1414}.red:hover:not(:disabled){background:#b02020}
+.orange{background:#b8651b}.orange:hover:not(:disabled){background:#d97b26}
+.big{width:100%;display:block}
+.answers button{width:100%;text-align:left}
+.ok{background:var(--green)!important}.bad{background:var(--red)!important}
+.nav{display:flex;gap:8px}.nav button{flex:1}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.item{background:#2b2b2b;border:3px solid #000;padding:10px;text-align:center}
+.item.on{border-color:var(--gold)}
+.hidden{display:none}
+.info{display:flex;justify-content:space-between;color:#bbb;margin-bottom:10px}
+#bg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;image-rendering:pixelated;border:none}
+#char{position:fixed;right:14px;bottom:0;width:80px;height:200px;pointer-events:none;border:none;background:none;z-index:5}
+.shop-h{margin:16px 0 8px}
+.small{color:#bbb;font-size:.85rem;margin:0 0 6px}
+#boss{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+#bosscv{width:120px;height:auto;background:#000}
+#bossinfo{flex:1}
+.bar{height:18px;background:#222;border:3px solid #000;margin:6px 0}
+#hp{height:100%;background:#c0392b;width:100%;transition:width .4s}
+#hearts{font-size:1.2rem;letter-spacing:2px}
+.hit{animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#duel{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+#duel canvas{width:40px;height:40px}
+.code{font-size:2.2rem;letter-spacing:6px;color:var(--gold);margin:10px 0}
+.join{display:flex;gap:8px}
+.join input,select{font:inherit;font-size:1rem;padding:10px;border:3px solid #000;background:#222;color:#fff;text-transform:uppercase}
+.join input{flex:1;min-width:0}
+select{width:100%;margin:4px 0;text-transform:none}
+#discord{position:fixed;left:14px;bottom:14px;z-index:6;display:flex;align-items:center;gap:8px;background:#5865F2;color:#fff;text-decoration:none;font-weight:bold;padding:10px 14px;border:3px solid #000}
+#discord:hover{background:#6d79f5}
+#discord svg{width:22px;height:22px;fill:#fff}
+.shardbox{display:flex;flex-direction:column;gap:3px;min-width:56px}
+.sbar{height:7px;background:#222;border:2px solid #000}
+#sfill{height:100%;background:#4de3f2;width:0}
+#toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#1e1e1e;border:3px solid #4de3f2;padding:10px 16px;z-index:20;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.on{opacity:1}
+@media(max-width:600px){#discord span{display:none}#discord{padding:10px;left:8px;bottom:8px}#char{width:44px;height:110px;right:6px}#bosscv{width:80px}}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<canvas id="bg" width="64" height="36"></canvas>
+<header>
+  <h1>⛏️ Minecraft Quiz</h1>
+  <div class="me"><canvas id="me" width="8" height="8" style="width:40px;height:40px"></canvas><span class="stars">⭐ <span id="stars">0</span></span><span class="shardbox" title="1 Shard every minute"><span class="stars" style="color:#4de3f2">💎 <span id="shards">0</span></span><div class="sbar"><div id="sfill"></div></div></span></div>
+</header>
+<main>
+  <div class="nav">
+    <button onclick="show('home')">Play</button>
+    <button onclick="show('shop')">Shop</button>
+  </div>
+
+  <section id="home" class="panel">
+    <h2>Classic Quiz</h2>
+    <p class="small">10 random questions. Every correct answer = 1 ⭐</p>
+    <button class="green big" onclick="startClassic('easy')">🟢 Easy</button>
+    <button class="green big" onclick="startClassic('medium')">🟡 Medium</button>
+    <button class="green big" onclick="startClassic('hard')">🔴 Hard</button>
+    <button class="red big" onclick="startClassic('impossible')">💀 Impossible (2 ⭐ per correct answer)</button>
+    <button class="purple big" onclick="startClassic('mods')">🧩 Mods Quiz</button>
+    <h2>Boss Fights &amp; Challenges</h2>
+    <p class="small">Answer correctly to attack. Answer wrongly and the boss hits you!</p>
+    <button class="purple big" onclick="startBoss('dragon')">🐉 Ender Dragon Fight (100 HP, win: +15 ⭐)</button>
+    <button class="dark big" onclick="startBoss('wither')">💀 Wither Fight (150 HP, hard questions, win: +25 ⭐)</button>
+    <button class="orange big" onclick="startSpeed()">⏱️ Speedrun (60 seconds, wrong answer = −5 s)</button>
+    <h2>Play Online</h2>
+    <p class="small">Duel a friend over the internet: same 10 questions, most correct answers wins (+5 ⭐ bonus).</p>
+    <select id="duelLevel"><option value="easy">Easy questions</option><option value="medium">Medium questions</option><option value="hard">Hard questions</option><option value="impossible">Impossible questions</option><option value="mods">Mods questions</option></select>
+    <button class="green big" onclick="hostGame()">🌐 Create room</button>
+    <div class="join"><input id="joinCode" maxlength="5" placeholder="Room code"><button onclick="joinGame()">Join</button></div>
+  </section>
+
+  <section id="lobby" class="panel hidden">
+    <h2 id="lobT"></h2><p id="lobS"></p><div id="lobC" class="code"></div>
+    <button class="big" onclick="show('home')">Cancel</button>
+  </section>
+
+  <section id="quiz" class="panel hidden">
+    <div id="duel" class="hidden"><canvas id="dv1" width="8" height="8"></canvas><b>You vs Opponent</b><canvas id="dv2" width="8" height="8"></canvas></div>
+    <div id="boss" class="hidden">
+      <canvas id="bosscv"></canvas>
+      <div id="bossinfo"><b id="bname"></b><div class="bar"><div id="hp"></div></div><div id="hearts"></div></div>
+    </div>
+    <div class="info"><span id="prog"></span><span id="score"></span></div>
+    <h2 id="q"></h2>
+    <div class="answers" id="ans"></div>
+    <div id="msg" class="small"></div>
+    <button id="next" class="green big hidden" onclick="next()">Next ➜</button>
+  </section>
+
+  <section id="end" class="panel hidden">
+    <h2 id="endTitle">Round over!</h2>
+    <p id="result"></p>
+    <button class="green big" onclick="show('home')">Play again</button>
+    <button class="big" onclick="show('shop')">Go to the shop</button>
+  </section>
+
+  <section id="shop" class="panel hidden">
+    <h2>Shop</h2>
+    <p class="small">💎 Shards: you get 1 Shard for every minute you play. Use them for exclusive items marked with 💎.</p>
+    <div id="shopList"></div>
+  </section>
+</main>
+<a id="discord" href="https://discord.gg/RAVXGtphV9" target="_blank" rel="noopener noreferrer" aria-label="Join our Discord">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.2.5a18.3 18.3 0 0 0-6.4 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 -.3 13.5.1 17.9a19.9 19.9 0 0 0 6 3l1.3-2.1a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.1-.8-9.6-3.6-13.5ZM8.5 15.2c-1.2 0-2.2-1.1-2.2-2.4 0-1.4 1-2.4 2.2-2.4s2.2 1.1 2.2 2.4c0 1.3-1 2.4-2.2 2.4Zm7 0c-1.2 0-2.2-1.1-2.2-2.4 0-1.4 1-2.4 2.2-2.4s2.2 1.1 2.2 2.4c0 1.3-1 2.4-2.2 2.4Z"/></svg>
+  <span>Discord</span>
+</a>
+<canvas id="char" width="8" height="20"></canvas>
+
+<script>
+// ---------- Questions: [question, correct answer, [wrong answers]] ----------
+const QUESTIONS = {
+  easy: [
+    ["Which mob explodes?", "Creeper", ["Zombie","Skeleton","Spider"]],
+    ["How many hearts does the player start with?", "10", ["5","20","8"]],
+    ["Which animal gives you wool?", "Sheep", ["Cow","Pig","Chicken"]],
+    ["What color is a Creeper?", "Green", ["Blue","Red","Purple"]],
+    ["What do you use to tame a wolf?", "Bones", ["Apples","Wheat","Stone"]],
+    ["What does a chicken drop?", "Feathers", ["Wool","Leather","String"]],
+    ["Which block is needed to build a Nether portal?", "Obsidian", ["Sand","Glass","Cobblestone"]],
+    ["What do you need to craft torches?", "Stick and coal", ["Iron and wood","Stone and sand","Gold and stick"]],
+    ["Which tool mines stone the fastest?", "Pickaxe", ["Sword","Shovel","Fishing rod"]],
+    ["What do you need to craft a bed?", "Wool and planks", ["Iron and wool","Leather and stone","Sand and planks"]]
+  ],
+  medium: [
+    ["What do you need to craft a Beacon?", "Nether Star", ["Ender Pearl","Blaze Rod","Dragon Egg"]],
+    ["How many times faster do you travel in the Nether compared to the Overworld (in blocks)?", "8 times", ["4 times","10 times","16 times"]],
+    ["Which ingredient do you need for a Potion of Healing?", "Glistering Melon Slice", ["Golden Carrot","Spider Eye","Sugar Cane"]],
+    ["Which mob drops the Totem of Undying?", "Evoker", ["Witch","Pillager","Vindicator"]],
+    ["Which enchantment freezes the water under your feet into ice?", "Frost Walker", ["Depth Strider","Respiration","Luck of the Sea"]],
+    ["At which level do you get access to the highest enchantment tier in an enchanting table?", "Level 30", ["Level 20","Level 40","Level 50"]],
+    ["What happens to a villager that gets struck by lightning?", "It turns into a witch", ["It turns into a zombie","It turns into a pillager","It disappears"]],
+    ["How long does a full Minecraft day last in real minutes?", "20 minutes", ["10 minutes","24 minutes","30 minutes"]],
+    ["In which biome do axolotls live?", "Lush Caves", ["Dripstone Caves","Badlands","Deep Dark"]],
+    ["From which ore do you get Netherite Scrap?", "Ancient Debris", ["Nether Quartz Ore","Glowstone","Soul Sand"]],
+    ["What do you need to craft a Compass?", "4 iron ingots and redstone", ["4 gold ingots and redstone","4 iron ingots and lapis lazuli","8 iron ingots"]]
+  ],
+  hard: [
+    ["How many ticks are in one Minecraft day?", "24000", ["12000","20000","48000"]],
+    ["How many different villager professions are there (not counting Unemployed and Nitwit)?", "13", ["10","12","15"]],
+    ["What is the highest Y level you can build on in the Overworld (since 1.18)?", "319", ["255","256","320"]],
+    ["Who is \"Jeb\", the long-time lead developer of Minecraft?", "Jens Bergensten", ["Markus Persson","Daniel Rosenfeld","Torfi Frans Ólafsson"]],
+    ["Who composed the classic Minecraft soundtrack (Volume Alpha)?", "C418", ["Lena Raine","Kumi Tanioka","Aaron Cherof"]],
+    ["What do you need to craft an Anvil?", "3 iron blocks and 4 iron ingots", ["2 iron blocks and 5 iron ingots","4 iron blocks and 3 iron ingots","3 iron blocks and 6 iron ingots"]],
+    ["What is the maximum level of the Fortune enchantment in normal gameplay?", "III", ["II","IV","V"]],
+    ["In which structure can you find an Elytra?", "End Ship", ["Stronghold","Bastion Remnant","Woodland Mansion"]],
+    ["How much experience does the Ender Dragon drop the first time it is defeated?", "12000", ["500","5000","20000"]],
+    ["How many hit points does the Warden have?", "500", ["250","300","1000"]],
+    ["How many hit points does the Wither have (Java Edition)?", "300", ["200","250","500"]]
+  ],
+  impossible: [
+    ["What is the exact default diameter of the world border in blocks?", "59,999,968", ["60,000,000","30,000,000","29,999,984"]],
+    ["At roughly which coordinates did the Far Lands begin in old Java versions?", "12,550,821", ["1,000,000","30,000,000","2,147,483,647"]],
+    ["What was the working title of Minecraft before it got its final name?", "Cave Game", ["Block Game","Mine Quest","Craft World"]],
+    ["On which date was the first public Minecraft version (Classic) released?", "May 17, 2009", ["November 18, 2011","September 15, 2009","June 30, 2010"]],
+    ["For how much did Microsoft buy Mojang in 2014?", "$2.5 billion", ["$1 billion","$5 billion","$750 million"]],
+    ["How much saturation does cooked Steak restore?", "12.8", ["8","9.6","14.4"]],
+    ["What is the blast resistance of Obsidian?", "1200", ["600","6000","3600000"]],
+    ["How many hit points does an Elder Guardian have?", "80", ["30","60","100"]],
+    ["In which Java Edition version were Phantoms added?", "1.13", ["1.12","1.14","1.15"]],
+    ["In which Java Edition version was the Elytra added?", "1.9", ["1.8","1.10","1.11"]],
+    ["In which Java Edition version was the Warden added?", "1.19", ["1.18","1.20","1.17"]],
+    ["What is the walking speed of the player in blocks per second?", "4.317", ["5.612","3.0","6.0"]]
+  ],
+  mods: [
+    ["What does the mod JEI (Just Enough Items) mainly show you?", "Item recipes and uses", ["A world map","Player statistics","A list of biomes"]],
+    ["Which mod is a popular minimap with waypoints?", "Xaero's Minimap", ["Sodium","Create","Iris"]],
+    ["Which mod is famous for massively boosting FPS on Fabric?", "Sodium", ["JEI","Botania","Mekanism"]],
+    ["Which mod brings shader support to Fabric and Forge?", "Iris Shaders", ["JourneyMap","Create","Waystones"]],
+    ["What is the mod Create known for?", "Gears, belts and mechanical contraptions", ["Magic spells","Dinosaurs","Realistic weather"]],
+    ["Which mod adds a dark forest dimension that you enter by throwing a diamond into a flower-ringed pond?", "Twilight Forest", ["The Aether","Blue Skies","Ender IO"]],
+    ["Which mod adds a heavenly dimension with floating islands and Valkyries?", "The Aether", ["Twilight Forest","Botania","Thaumcraft"]],
+    ["Which mod focuses on magical flowers powered by mana?", "Botania", ["Mekanism","Applied Energistics 2","Create"]],
+    ["What is Applied Energistics 2 mostly used for?", "Digital item storage with ME networks", ["Adding new animals","Adding new biomes","Changing the weather"]],
+    ["Which mod lets you build tools from many parts and smelt metals in a Smeltery?", "Tinkers' Construct", ["Biomes O' Plenty","Mekanism","OptiFine"]],
+    ["Which mod adds dozens of new biomes to the Overworld?", "Biomes O' Plenty", ["JEI","Sodium","Waystones"]],
+    ["Which mod adds cooking pots, cutting boards and lots of new meals?", "Farmer's Delight", ["Create","Mekanism","Iris"]],
+    ["What is a modpack?", "A bundle of many mods that work together", ["A texture pack","A collection of skins","A list of servers"]],
+    ["Which tech mod is famous for Digital Miners, Jetpacks and complex ore processing?", "Mekanism", ["Botania","Twilight Forest","The Aether"]]
+  ]
+};
+const LEVEL_NAME = {easy:"Easy", medium:"Medium", hard:"Hard", impossible:"Impossible", mods:"Mods"};
+const REWARD = {impossible:2};
+
+// ---------- Skins ----------
+const FACE = ["HHHHHHHH","HHHHHHHH","HSSSSSSH","SEESSEES","SSSNNSSS","SSSSSSSS","SSMMMMSS","SSSSSSSS"];
+const SKINS = [
+  {id:"steve",name:"Steve",price:0,c:{H:"#4a2f1a",S:"#c68a5e",E:"#3b4fb8",N:"#a06d48",M:"#7a4a30"}},
+  {id:"alex",name:"Alex",price:5,c:{H:"#d9731a",S:"#e8b98f",E:"#2f8f4f",N:"#c99a74",M:"#a56b50"}},
+  {id:"creeper",name:"Creeper",price:10,c:{H:"#4caf50",S:"#5cc15f",E:"#111",N:"#111",M:"#111"}},
+  {id:"zombie",name:"Zombie",price:15,c:{H:"#2e5d3a",S:"#6a9c5f",E:"#111",N:"#527a49",M:"#2e4d2a"}},
+  {id:"skeleton",name:"Skeleton",price:20,c:{H:"#d0d0d0",S:"#e8e8e8",E:"#222",N:"#999",M:"#555"}},
+  {id:"enderman",name:"Enderman",price:30,c:{H:"#111",S:"#1c1c1c",E:"#d94cff",N:"#111",M:"#111"}},
+  {id:"gold",name:"Gold Hero",price:40,c:{H:"#ffd23f",S:"#f5c518",E:"#6b4e00",N:"#d4a500",M:"#a67c00"}},
+  {id:"diamond",name:"Diamond Hero",price:60,c:{H:"#1fb5c9",S:"#4de3f2",E:"#06404a",N:"#2ab6c5",M:"#127a88"}},
+  {id:"ghost",name:"Ghost",price:4,cur:"shard",c:{H:"#e8f0ff",S:"#f4f8ff",E:"#222",N:"#cfd8ee",M:"#222"}},
+  {id:"lava",name:"Lava Hero",price:6,cur:"shard",c:{H:"#ff6a00",S:"#ff9a1f",E:"#3a0a00",N:"#d9570a",M:"#7a1d00"}},
+  {id:"amethyst",name:"Amethyst Hero",price:8,cur:"shard",c:{H:"#8f4be0",S:"#b98cf0",E:"#2a0a4a",N:"#9a6ad8",M:"#5a2d99"}}
+];
+const OUTFIT={steve:["#2aa6a6","#3b3b9e"],alex:["#6aa84f","#6b4a2b"],creeper:["#4caf50","#3b8f3e"],zombie:["#2aa6a6","#3b3b9e"],skeleton:["#cfcfcf","#bdbdbd"],enderman:["#111","#111"],gold:["#e6b800","#b58900"],diamond:["#19a7ba","#0d6f7d"],ghost:["#dde7ff","#aebbdd"],lava:["#d94800","#7a1d00"],amethyst:["#7d3fc9","#4a2380"]};
+SKINS.forEach(k=>{[k.s,k.p]=OUTFIT[k.id];});
+const BGS=[{id:"gras",name:"Grassland",price:0},{id:"nacht",name:"Night",price:8},{id:"hoehle",name:"Cave",price:12},{id:"ozean",name:"Ocean",price:20},{id:"nether",name:"Nether",price:30},{id:"ende",name:"The End",price:45},{id:"geode",name:"Amethyst Geode",price:6,cur:"shard"},{id:"deep",name:"Deep Dark",price:8,cur:"shard"}];
+
+// ---------- Bosses ----------
+const DRAGON = ["..X..........X..",".XXX........XXX.","XXXXX..XX..XXXXX",".XXXXXXXXXXXXXX.","WWXXXXPXXPXXXXWW","....XXXXXXXX....",".....XXXXXX.....","......X..X......"];
+const WITHER = ["SSS.SSS.SSS","SES.SES.SES","SSS.SSS.SSS",".S..SSS..S.","....SSS....","..SSSSSSS..","....SSS....","....S.S...."];
+const BOSSES = {
+  dragon:{name:"Ender Dragon",hp:100,dmg:{easy:10,medium:15,hard:25},hit:2,bonus:15,levels:["easy","medium","hard"],sprite:DRAGON,pal:{X:"#1a1a1a",W:"#3a3a3a",P:"#d94cff"},bg:"#12081f"},
+  wither:{name:"Wither",hp:150,dmg:{medium:15,hard:25},hit:3,bonus:25,levels:["medium","hard"],sprite:WITHER,pal:{S:"#3a3a3a",E:"#e8e8e8"},bg:"#1a1a1a"}
+};
+
+const CLOTHES = {
+  shirt:[{id:"def",name:"Default shirt",price:0},{id:"red",name:"Red Shirt",price:5,col:"#c0392b"},{id:"blue",name:"Blue Shirt",price:5,col:"#2d5fd1"},{id:"black",name:"Black Shirt",price:8,col:"#222"},{id:"white",name:"White Shirt",price:8,col:"#f0f0f0"},{id:"stripe",name:"Striped Shirt",price:12,col:"#e6e6e6",c2:"#c0392b",pat:"stripe"},{id:"creeper",name:"Creeper Shirt",price:15,col:"#4caf50",c2:"#1f5a22",pat:"face"},{id:"gold",name:"Gold Shirt",price:25,col:"#ffd23f"},{id:"lava",name:"Lava Shirt",price:3,cur:"shard",col:"#d94800",c2:"#ffcc00",pat:"stripe"},{id:"amethyst",name:"Amethyst Shirt",price:4,cur:"shard",col:"#8f4be0"},{id:"galaxy",name:"Galaxy Shirt",price:6,cur:"shard",col:"#1a1040",c2:"#d9a0ff",pat:"dots"},{id:"diamond",name:"Diamond Shirt",price:35,col:"#4de3f2"}],
+  pants:[{id:"def",name:"Default pants",price:0},{id:"jeans",name:"Jeans",price:5,col:"#3b4fa8"},{id:"black",name:"Black Pants",price:5,col:"#222"},{id:"khaki",name:"Khaki Pants",price:8,col:"#b59b64"},{id:"red",name:"Red Pants",price:8,col:"#c0392b"},{id:"gold",name:"Gold Pants",price:20,col:"#ffd23f"},{id:"lava",name:"Lava Pants",price:3,cur:"shard",col:"#d94800"},{id:"amethyst",name:"Amethyst Pants",price:4,cur:"shard",col:"#7d3fc9"},{id:"galaxy",name:"Galaxy Pants",price:5,cur:"shard",col:"#1a1040"},{id:"diamond",name:"Diamond Pants",price:30,col:"#4de3f2"}],
+  hat:[{id:"def",name:"No hat",price:0},{id:"top",name:"Top Hat",price:15,col:"#222",shape:"top"},{id:"crown",name:"Gold Crown",price:25,col:"#ffd23f",shape:"crown"},{id:"dhelm",name:"Diamond Helmet",price:40,col:"#4de3f2",shape:"helm"},{id:"lcrown",name:"Lava Crown",price:5,cur:"shard",col:"#ff6a00",shape:"crown"},{id:"ahelm",name:"Amethyst Helmet",price:6,cur:"shard",col:"#8f4be0",shape:"helm"}],
+  shoes:[{id:"def",name:"Barefoot",price:0},{id:"brown",name:"Brown Boots",price:5,col:"#5a3b1e"},{id:"white",name:"White Sneakers",price:8,col:"#f0f0f0"},{id:"red",name:"Red Sneakers",price:8,col:"#c0392b"},{id:"black",name:"Black Boots",price:8,col:"#222"},{id:"gold",name:"Gold Boots",price:20,col:"#ffd23f"},{id:"lava",name:"Lava Boots",price:3,cur:"shard",col:"#ff6a00"},{id:"amethyst",name:"Amethyst Boots",price:3,cur:"shard",col:"#8f4be0"},{id:"ender",name:"Ender Boots",price:5,cur:"shard",col:"#7b2fbe"},{id:"diamond",name:"Diamond Boots",price:30,col:"#4de3f2"}]
+};
+
+// ---------- Save data ----------
+let save = {stars:0, owned:["steve"], active:"steve", bgs:["gras"], bg:"gras", cl:["shirt:def","pants:def","shoes:def","hat:def"], wear:{shirt:"shirt:def",pants:"pants:def",shoes:"shoes:def",hat:"hat:def"}, shards:0, shardT:0};
+try { const s = JSON.parse(localStorage.getItem("mcquiz")); if (s) save = Object.assign(save, s); } catch(e){}
+if(!save.cl.includes("hat:def")) save.cl.push("hat:def"); save.wear.hat = save.wear.hat || "hat:def";
+function persist(){ try{ localStorage.setItem("mcquiz", JSON.stringify(save)); }catch(e){} }
+
+function drawSkin(canvas, skin){
+  const ctx = canvas.getContext("2d");
+  FACE.forEach((row,y)=>[...row].forEach((ch,x)=>{ ctx.fillStyle = skin.c[ch]; ctx.fillRect(x,y,1,1); }));
+}
+const curSkin = () => SKINS.find(k=>k.id===save.active) || SKINS[0];
+const getWear = () => { const o={}; for(const cat in CLOTHES) o[cat]=CLOTHES[cat].find(i=>cat+":"+i.id===save.wear[cat])||CLOTHES[cat][0]; return o; };
+function drawChar(c, k, w){
+  w = w || getWear();
+  const x = c.getContext("2d"); x.clearRect(0,0,8,20); drawSkin(c,k);
+  const sh = w.shirt.col||k.s, pa = w.pants.col||k.p;
+  x.fillStyle=k.c.S; x.fillRect(0,8,2,6); x.fillRect(6,8,2,6);
+  x.fillStyle=sh; x.fillRect(2,8,4,6); x.fillRect(0,8,2,2); x.fillRect(6,8,2,2);
+  if(w.shirt.pat==="stripe"){ x.fillStyle=w.shirt.c2; [9,11,13].forEach(y=>x.fillRect(2,y,4,1)); }
+  if(w.shirt.pat==="face"){ x.fillStyle=w.shirt.c2; [[2,9],[5,9],[3,10],[4,10],[3,11],[4,11],[2,12],[5,12]].forEach(([a,b])=>x.fillRect(a,b,1,1)); }
+  if(w.shirt.pat==="dots"){ x.fillStyle=w.shirt.c2; [[2,9],[4,9],[3,11],[5,11],[2,13],[4,13]].forEach(([a,b])=>x.fillRect(a,b,1,1)); }
+  x.fillStyle=pa; x.fillRect(2,14,2,6); x.fillRect(4,14,2,6);
+  x.fillStyle="rgba(0,0,0,.25)"; x.fillRect(4,14,1,6);
+  if(w.shoes.col){ x.fillStyle=w.shoes.col; x.fillRect(2,18,2,2); x.fillRect(4,18,2,2); }
+  const h = w.hat;
+  if(h && h.col){
+    x.fillStyle=h.col;
+    if(h.shape==="crown"){ x.fillRect(0,1,8,1); [0,2,5,7].forEach(a=>x.fillRect(a,0,1,1)); }
+    else if(h.shape==="top"){ x.fillRect(1,0,6,1); x.fillRect(0,1,8,1); }
+    else { x.fillRect(0,0,8,2); x.fillRect(0,2,1,2); x.fillRect(7,2,1,2); }
+  }
+}
+function drawScene(c, id){
+  const x=c.getContext("2d"), W=64, H=36;
+  let sd=id.length*977+id.charCodeAt(0)*31;
+  const r=()=>(sd=(sd*1664525+1013904223)%4294967296)/4294967296;
+  const R=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h);};
+  const N=(a,b,w,h,cols)=>{for(let i=a;i<a+w;i++)for(let j=b;j<b+h;j++)R(i,j,1,1,cols[Math.floor(r()*cols.length)]);};
+  const rnd=(n)=>Math.floor(r()*n);
+  if(id==="gras"){
+    R(0,0,W,H,"#78a7ff"); R(0,0,W,10,"#6b9cf5");
+    [[6,4,10],[30,7,12],[48,3,9]].forEach(([a,b,w])=>{R(a,b,w,2,"#fff");R(a+2,b-1,w-4,1,"#fff");});
+    N(0,24,W,1,["#5da130","#4f8c28"]); N(0,25,W,2,["#8b5a2b","#7a4e24","#5da130"]); N(0,27,W,9,["#8b5a2b","#7a4e24","#6e4520","#777"]);
+    R(48,15,2,9,"#6b4423"); N(44,9,10,7,["#2f7d32","#3a9140","#276a2a"]);
+  } else if(id==="nacht"){
+    R(0,0,W,H,"#0b1030");
+    for(let i=0;i<40;i++)R(rnd(W),rnd(20),1,1,"#fff");
+    R(50,4,5,5,"#eee"); R(52,5,1,1,"#bbb");
+    N(0,24,W,1,["#2f5a1a","#264a15"]); N(0,25,W,11,["#4a3018","#3d2713","#33210f"]);
+    R(14,16,2,8,"#3a2412"); N(10,10,10,7,["#1c4a20","#173d1b"]);
+  } else if(id==="hoehle"){
+    N(0,0,W,H,["#6b6b6b","#5e5e5e","#777","#666"]);
+    N(10,14,22,10,["#222","#1a1a1a"]);
+    const ores=["#222","#d8af93","#4de3f2","#c0392b","#ffd23f"];
+    for(let i=0;i<30;i++)R(rnd(W),rnd(H),2,2,ores[rnd(ores.length)]);
+  } else if(id==="ozean"){
+    for(let y=0;y<H;y++)R(0,y,W,1,`rgb(${42-24*y/H|0},${111-63*y/H|0},${209-102*y/H|0})`);
+    N(0,31,W,5,["#e0d18f","#d1c27f","#c9ba78"]);
+    [8,20,41,55].forEach(a=>{R(a,23,1,8,"#2e8b3a");R(a+1,26,1,5,"#3aa04a");});
+    for(let i=0;i<12;i++)R(rnd(W),rnd(28),1,1,"#bfe3ff");
+  } else if(id==="nether"){
+    N(0,0,W,H,["#7a2a2a","#6a2222","#8a3434","#5a1c1c"]);
+    [[10,4],[40,8],[55,3]].forEach(([a,b])=>N(a,b,4,3,["#ffd27a","#e6b85c","#fff0b0"]));
+    N(0,29,W,7,["#ff8c00","#ff6a00","#ffcc00"]);
+  } else if(id==="geode"){
+    N(0,0,W,H,["#3a2e4a","#31263f","#42355a"]);
+    N(12,6,40,24,["#6b3fa0","#7d4fc0","#5a3390"]);
+    for(let i=0;i<40;i++)R(14+rnd(36),8+rnd(20),1+rnd(2),1+rnd(3),["#c9a0ff","#e6d0ff","#a070e0"][rnd(3)]);
+  } else if(id==="deep"){
+    N(0,0,W,H,["#0a1a1f","#06141a","#0d2229"]);
+    for(let i=0;i<18;i++)N(rnd(W-4),rnd(H),3+rnd(3),1,["#0e3b44","#134a55"]);
+    for(let i=0;i<22;i++)R(rnd(W),rnd(H),1,1,"#4de3f2");
+    R(30,26,3,3,"#0e3b44"); R(31,27,1,1,"#1de9b6");
+  } else {
+    N(0,0,W,H,["#12081f","#0e0618","#17092a"]);
+    for(let y=24;y<=31;y++){const a=12+(y-24)*2,b=52-(y-24)*2;N(a,y,b-a,1,["#d9d9a0","#c8c88a","#e6e6b0"]);}
+    R(18,10,3,14,"#15101f"); R(44,6,3,18,"#15101f"); R(19,8,1,2,"#ff4c8c"); R(45,4,1,2,"#ff4c8c");
+    for(let i=0;i<30;i++)R(rnd(W),rnd(H),1,1,"#b44cff");
+  }
+}
+function drawBoss(c, b){
+  c.width=b.sprite[0].length; c.height=b.sprite.length;
+  const x=c.getContext("2d"); x.fillStyle=b.bg; x.fillRect(0,0,c.width,c.height);
+  b.sprite.forEach((row,y)=>[...row].forEach((ch,i)=>{ if(b.pal[ch]){x.fillStyle=b.pal[ch];x.fillRect(i,y,1,1);} }));
+}
+function updateTop(){
+  document.getElementById("stars").textContent = save.stars;
+  const k = SKINS.find(s=>s.id===save.active);
+  drawSkin(document.getElementById("me"), k);
+  drawChar(document.getElementById("char"), k);
+  drawScene(document.getElementById("bg"), save.bg);
+  updateShardUI();
+}
+
+// ---------- Navigation ----------
+let G = null;
+function show(id){
+  if(G && G.t){ clearInterval(G.t); G.t=null; }
+  if(id==="home"||id==="shop"){ if(G&&G.mode==="duel") G.over=true; closeNet(); }
+  ["home","quiz","end","shop","lobby"].forEach(s=>document.getElementById(s).classList.toggle("hidden", s!==id));
+  if(id==="shop") renderShop();
+}
+
+// ---------- Game engine ----------
+const shuffle = a => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const deckFor = levels => shuffle(levels.flatMap(l=>QUESTIONS[l].map(q=>({q,l}))));
+const $ = id => document.getElementById(id);
+
+function startClassic(level){
+  G = {mode:"classic", levels:[level], deck:deckFor([level]).slice(0,10), idx:0, correct:0};
+  $("boss").classList.add("hidden"); $("duel").classList.add("hidden"); show("quiz"); ask();
+}
+function startBoss(key){
+  const b = BOSSES[key];
+  G = {mode:"boss", key, b, levels:b.levels, deck:deckFor(b.levels), hp:b.hp, hearts:10, correct:0};
+  $("boss").classList.remove("hidden"); $("duel").classList.add("hidden");
+  drawBoss($("bosscv"), b); $("bname").textContent = b.name;
+  show("quiz"); updateBoss(); ask();
+}
+function startSpeed(){
+  G = {mode:"speed", levels:["easy","medium","hard"], deck:deckFor(["easy","medium","hard"]), time:60, correct:0};
+  $("boss").classList.add("hidden"); $("duel").classList.add("hidden"); show("quiz"); ask();
+  G.t = setInterval(()=>{
+    G.time--; head();
+    if(G.time<=0){ finish("⏱️ Time's up!", `You answered ${G.correct} questions correctly and earned ${G.earned||0} ⭐!`); }
+  },1000);
+}
+function updateBoss(){
+  $("hp").style.width = Math.max(0, G.hp/G.b.hp*100) + "%";
+  $("hearts").innerHTML = "❤️".repeat(Math.max(0,G.hearts)) + "🖤".repeat(10-Math.max(0,G.hearts));
+}
+function head(){
+  if(G.mode==="classic"||G.mode==="duel"){ $("prog").textContent=`Question ${G.idx+1} / ${G.deck.length}`; }
+  else if(G.mode==="speed"){ $("prog").textContent=`⏱️ ${Math.max(0,G.time)}s`; }
+  else { $("prog").textContent=`${G.b.name}: ${Math.max(0,G.hp)} / ${G.b.hp} HP`; }
+  $("score").textContent = G.mode==="duel" ? `You: ${G.correct} | Opponent: ${G.opp}` : `Correct: ${G.correct}`;
+}
+function ask(){
+  G.locked=false;
+  if(!G.deck.length) G.deck = deckFor(G.levels);
+  G.cur = (G.mode==="classic"||G.mode==="duel") ? G.deck[G.idx] : G.deck.pop();
+  const [q,right,wrong] = G.cur.q;
+  head();
+  $("q").textContent = (G.mode==="classic"||G.mode==="duel" ? "" : `[${LEVEL_NAME[G.cur.l]}] `) + q;
+  $("msg").textContent = "";
+  $("next").classList.add("hidden");
+  const box = $("ans"); box.innerHTML = "";
+  shuffle([right,...wrong]).forEach(a=>{
+    const b = document.createElement("button");
+    b.textContent = a;
+    b.onclick = () => pick(b, a===right, right);
+    box.appendChild(b);
+  });
+}
+function flash(el){ el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit"); }
+function pick(btn, isRight, right){
+  if(G.locked) return; G.locked=true;
+  [...document.querySelectorAll("#ans button")].forEach(b=>{ if(b.textContent===right) b.classList.add("ok"); });
+  if(isRight){ const r=REWARD[G.cur.l]||1; G.correct++; G.earned=(G.earned||0)+r; save.stars+=r; persist(); updateTop(); } else btn.classList.add("bad");
+
+  if(G.mode==="boss"){
+    if(isRight){
+      const d = G.b.dmg[G.cur.l]; G.hp -= d; flash($("bosscv"));
+      $("msg").textContent = `⚔️ You hit the ${G.b.name} for ${d} damage!`;
+    } else {
+      G.hearts -= G.b.hit; flash($("hearts"));
+      $("msg").textContent = `💥 The ${G.b.name} hits you! −${G.b.hit} hearts`;
+    }
+    updateBoss(); head();
+    if(G.hp<=0){ save.stars += G.b.bonus; persist(); updateTop(); return setTimeout(()=>finish(`🏆 You defeated the ${G.b.name}!`, `Victory! You earned ${G.earned||0} ⭐ for correct answers and a bonus of ${G.b.bonus} ⭐!`),900); }
+    if(G.hearts<=0){ return setTimeout(()=>finish("☠️ You died!", `The ${G.b.name} was too strong this time. You still keep the ${G.earned||0} ⭐ you earned.`),900); }
+  }
+  if(G.mode==="speed"){
+    if(!isRight){ G.time -= 5; $("msg").textContent="−5 seconds!"; }
+    head();
+    if(G.time>0) setTimeout(()=>{ if(G && G.mode==="speed" && G.t) next(); }, 700);
+    return;
+  }
+  head();
+  if(G.mode==="duel" && conn && conn.open) conn.send({t:"score", s:G.correct, idx:G.idx+1});
+  const n = $("next");
+  n.textContent = ((G.mode==="classic"||G.mode==="duel") && G.idx===G.deck.length-1) ? "See result" : "Next ➜";
+  n.classList.remove("hidden");
+}
+function next(){
+  if(G.mode==="classic"||G.mode==="duel"){
+    G.idx++;
+    if(G.idx>=G.deck.length){
+      if(G.mode==="classic") return finish("Round over!", `You got ${G.correct} out of ${G.deck.length} right and earned ${G.earned||0} ⭐!`);
+      G.myDone=true; if(conn&&conn.open) conn.send({t:"done", s:G.correct});
+      if(G.oppDone) return endDuel();
+      $("q").textContent="Waiting for your opponent to finish…"; $("ans").innerHTML=""; $("msg").textContent=""; $("next").classList.add("hidden");
+      return;
+    }
+  }
+  ask();
+}
+function finish(title, text){
+  G.over = true;
+  if(G.t){ clearInterval(G.t); G.t=null; }
+  $("endTitle").textContent = title; $("result").textContent = text;
+  show("end");
+}
+
+// ---------- Online duel (WebRTC via PeerJS) ----------
+let peer=null, conn=null;
+const CODE_CHARS="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function lobby(title, text, code){
+  $("lobT").textContent=title; $("lobS").textContent=text; $("lobC").textContent=code||"";
+  ["home","quiz","end","shop"].forEach(s=>$(s).classList.add("hidden")); $("lobby").classList.remove("hidden");
+}
+function closeNet(){
+  const c=conn, p=peer; conn=null; peer=null;
+  try{ c&&c.close(); }catch(e){} try{ p&&p.destroy(); }catch(e){}
+}
+function netOk(){
+  if(typeof Peer==="undefined"){ lobby("Online not available","The online library could not be loaded. Check your internet connection."); return false; }
+  return true;
+}
+function wire(c){
+  conn=c;
+  c.on("data", onMsg);
+  c.on("close", ()=>{
+    if(conn!==c) return;
+    if(G && G.mode==="duel" && !G.over) finish("Opponent left", `Your opponent disconnected. You keep the ${G.earned||0} ⭐ you earned.`);
+    else if(!$("lobby").classList.contains("hidden")) lobby("Disconnected","The other player left.");
+  });
+}
+function hostGame(){
+  if(!netOk()) return; closeNet();
+  const level=$("duelLevel").value;
+  const code=Array.from({length:5},()=>CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]).join("");
+  const p = peer = new Peer("mcquiz-"+code);
+  p.on("open", ()=>lobby("Room created","Send this code to your friend and wait…", code));
+  p.on("error", e=>{ if(peer!==p) return; if(e.type==="unavailable-id") hostGame(); else lobby("Connection problem","Could not reach the online service. Try again later."); });
+  p.on("connection", c=>{
+    if(conn){ c.close(); return; }
+    wire(c);
+    c.on("open", ()=>{
+      const order=shuffle(QUESTIONS[level].map((_,i)=>i)).slice(0,10);
+      c.send({t:"start", level, order, skin:save.active});
+      beginDuel(level, order);
+    });
+  });
+}
+function joinGame(){
+  if(!netOk()) return;
+  const code=$("joinCode").value.trim().toUpperCase(); if(code.length<4) return;
+  closeNet(); lobby("Connecting…","Looking for room "+code+"…","");
+  const p = peer = new Peer();
+  p.on("error", e=>{ if(peer!==p) return; lobby("Could not connect", e.type==="peer-unavailable" ? "Room not found. Check the code." : "Could not reach the online service."); });
+  p.on("open", ()=>{
+    const c=p.connect("mcquiz-"+code, {reliable:true});
+    wire(c);
+    c.on("open", ()=>lobby("Connected!","Waiting for the host to start…",""));
+  });
+}
+function beginDuel(level, order){
+  const deck=order.filter(i=>Number.isInteger(i)&&QUESTIONS[level][i]).map(i=>({q:QUESTIONS[level][i], l:level}));
+  G={mode:"duel", levels:[level], deck, idx:0, correct:0, opp:0, oppIdx:0};
+  $("boss").classList.add("hidden"); $("duel").classList.remove("hidden");
+  drawSkin($("dv1"), curSkin()); drawSkin($("dv2"), SKINS[0]);
+  show("quiz"); ask();
+}
+function setOpp(id){ const k=SKINS.find(s=>s.id===id)||SKINS[0]; drawSkin($("dv2"), k); }
+function onMsg(m){
+  if(!m || typeof m!=="object") return;
+  if(m.t==="start"){
+    if(!QUESTIONS[m.level] || !Array.isArray(m.order)) return;
+    beginDuel(m.level, m.order); setOpp(m.skin);
+    if(conn&&conn.open) conn.send({t:"skin", skin:save.active});
+    return;
+  }
+  if(!G || G.mode!=="duel") return;
+  if(m.t==="skin") setOpp(m.skin);
+  else if(m.t==="score"){ G.opp=Number(m.s)||0; G.oppIdx=Number(m.idx)||0; head(); }
+  else if(m.t==="done"){ G.opp=Number(m.s)||0; G.oppDone=true; head(); if(G.myDone) endDuel(); }
+}
+function endDuel(){
+  const me=G.correct, op=G.opp, bonus = me>op ? 5 : me===op ? 2 : 0;
+  save.stars += bonus; persist(); updateTop();
+  finish(me>op ? "🏆 You won the duel!" : me===op ? "🤝 It's a tie!" : "You lost the duel",
+    `You: ${me} correct, opponent: ${op} correct. ${bonus ? "Bonus: +"+bonus+" ⭐." : "No bonus this time."} You also earned ${G.earned||0} ⭐ for your correct answers.`);
+}
+
+// ---------- Shop ----------
+const SYM = i => i.cur==="shard" ? "💎" : "⭐";
+const bal = i => i.cur==="shard" ? (save.shards||0) : save.stars;
+function pay(i){ if(i.cur==="shard") save.shards-=i.price; else save.stars-=i.price; }
+function card(o){
+  const i=o.item, div=document.createElement("div");
+  div.className = "item" + (o.active ? " on" : "");
+  const c=document.createElement("canvas");
+  c.width=o.w; c.height=o.h; c.style.width=o.css; c.style.height="auto";
+  o.draw(c);
+  const name=document.createElement("div"); name.textContent=i.name;
+  const btn=document.createElement("button");
+  if(o.active){ btn.textContent="Active ✔"; btn.disabled=true; }
+  else if(o.owned){ btn.textContent="Equip"; btn.onclick=o.use; }
+  else { btn.textContent=`Buy: ${i.price} ${SYM(i)}`; btn.disabled = bal(i) < i.price; btn.onclick=()=>{ pay(i); o.buy(); }; }
+  div.append(c,name,btn);
+  return div;
+}
+function renderShop(){
+  const list=$("shopList"); list.innerHTML="";
+  const section=(title,cards)=>{
+    const h=document.createElement("h3"); h.className="shop-h"; h.textContent=title;
+    const g=document.createElement("div"); g.className="shop"; cards.forEach(x=>g.appendChild(x));
+    list.append(h,g);
+  };
+  const done=()=>{ persist(); updateTop(); renderShop(); };
+  section("Skins", SKINS.map(k=>card({item:k, w:8, h:8, css:"80px", draw:c=>drawSkin(c,k),
+    owned:save.owned.includes(k.id), active:save.active===k.id,
+    use:()=>{save.active=k.id;done();}, buy:()=>{save.owned.push(k.id);save.active=k.id;done();}})));
+  const CAT={hat:"Hats", shirt:"Shirts", pants:"Pants", shoes:"Shoes"};
+  Object.keys(CAT).forEach(cat=>section(CAT[cat], CLOTHES[cat].map(it=>{
+    const key=cat+":"+it.id;
+    return card({item:it, w:8, h:20, css:"48px", draw:c=>drawChar(c, curSkin(), {...getWear(), [cat]:it}),
+      owned:save.cl.includes(key), active:save.wear[cat]===key,
+      use:()=>{save.wear[cat]=key;done();}, buy:()=>{save.cl.push(key);save.wear[cat]=key;done();}});
+  })));
+  section("Backgrounds", BGS.map(b=>card({item:b, w:64, h:36, css:"100%", draw:c=>drawScene(c,b.id),
+    owned:save.bgs.includes(b.id), active:save.bg===b.id,
+    use:()=>{save.bg=b.id;done();}, buy:()=>{save.bgs.push(b.id);save.bg=b.id;done();}})));
+}
+
+// ---------- Shards: +1 every minute of play ----------
+function updateShardUI(){ $("shards").textContent = save.shards||0; $("sfill").style.width = ((save.shardT||0)/60*100)+"%"; }
+function toast(t){ const e=$("toast"); e.textContent=t; e.classList.add("on"); setTimeout(()=>e.classList.remove("on"),2500); }
+setInterval(()=>{
+  if(document.hidden) return;
+  save.shardT = (save.shardT||0)+1;
+  if(save.shardT>=60){ save.shardT=0; save.shards=(save.shards||0)+1; toast("💎 +1 Shard!"); if(!$("shop").classList.contains("hidden")) renderShop(); }
+  persist(); updateShardUI();
+},1000);
+
+updateTop();
+</script>
+</body>
+</html>
